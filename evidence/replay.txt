@@ -1,0 +1,12 @@
+Local replay of the payments demo with the final Check
+ci.yaml SHA256 078fb1c970338ad5e4ee76e046e73c3152732e48d59044ebdc1196e7e39e1688
+Base 6467d0791252542798001e9f505b66909b2cfa5a
+
+Commit 46c862f8876f83fa66340f5d1f0322c757a5e42a
+::error file=.chainguard/demo.yaml,line=9,title=CI Blind Spot::'payments': An edit to 'demo/modules/payments/refund.py' (previously 'demo/services/payments/refund.py') alone no longer matches. Add 'demo/modules/payments/refund.py' to the end of changed. Lost paths: 1.
+FAIL: 1 path filters compared, 1 lost coverage, 0 unsupported.
+Exit 1
+
+Commit d0d0443ca7e3564e0e5e4d39e919abbac08abdcf
+PASS: 1 path filters compared, 0 lost coverage, 0 unsupported.
+Exit 0

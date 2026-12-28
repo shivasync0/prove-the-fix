@@ -1,0 +1,98 @@
+CI Blind Spot | Step 4 | SHA256 078FB1C970338AD5E4EE76E046E73C3152732E48D59044EBDC1196E7E39E1688
+72/72 regression cases across two batches. See portability.txt for 10 additional checks in two real upstream repositories.
+The original 63 cases passed on the first run. Three new assertions initially undercounted losses by omitting the Check's own YAML. The second batch corrects those counts and explicitly tests that file. No Check logic changed between batches.
+
+Original 63 cases
+ok hidden move expected FAIL exit 1
+::error file=.github/workflows/build.yml,line=4,title=CI Blind Spot::'pull_request': An edit to 'lib/refund.py' (previously 'src/refund.py') alone no longer matches. Add 'lib/refund.py' to the end of paths. Lost paths: 1.
+FAIL: 1 path filters compared, 1 lost coverage, 0 unsupported.
+ok watch both folders expected PASS exit 0
+PASS: 1 path filters compared, 0 lost coverage, 0 unsupported.
+ok no runner expected SKIP exit 0
+SKIP: 0 path filters compared, 0 lost coverage, 0 unsupported.
+ok empty repo expected SKIP exit 0
+ok new test has no baseline expected PASS exit 0
+ok renamed test escapes expected FAIL exit 1
+ok renamed test covered expected PASS exit 0
+ok only refactor expected PASS exit 0
+ok broken imports on base expected PASS exit 0
+ok deleted file expected PASS exit 0
+ok new workflow expected SKIP exit 0
+ok workflow removed expected FAIL exit 1
+::error file=src/refund.py,line=1,title=CI Blind Spot::'pull_request': edits to 'src/refund.py' lost their PR trigger. Restore 'pull_request' in '.github/workflows/build.yml' or supply equivalent PR coverage.
+FAIL: 1 path filters compared, 1 lost coverage, 0 unsupported.
+ok workflow renamed expected PASS exit 0
+ok workflow renamed and narrowed expected FAIL exit 1
+ok push only expected SKIP exit 0
+ok PR event removed expected FAIL exit 1
+ok filter narrowed expected FAIL exit 1
+ok wider filter expected PASS exit 0
+ok unfiltered to narrow expected FAIL exit 1
+ok ignore added expected FAIL exit 1
+ok last rule excludes expected FAIL exit 1
+ok last rule restores expected PASS exit 0
+ok GitHub double star dot expected FAIL exit 1
+ok root file expected FAIL exit 1
+ok single star separator expected PASS exit 0
+ok dotfile expected FAIL exit 1
+ok spaces and unicode expected FAIL exit 1
+ok untracked edits ignored expected PASS exit 0
+ok malformed filter expected SETUP ERROR exit 2
+ok invalid YAML expected SETUP ERROR exit 2
+SETUP ERROR: Cannot analyze '.github/workflows/build.yml': while parsing a flow sequence
+  in "<unicode string>", line 1, column 5:
+    on: [oops
+        ^
+expected ',' or ']', but got '<stream end>'
+  in "<unicode string>", line 1, column 10:
+    on: [oops
+             ^. Check Git history, YAML and dependencies.
+ok duplicate key expected SETUP ERROR exit 2
+ok bad PR mapping expected SETUP ERROR exit 2
+ok unrecognized glob expected UNSUPPORTED exit 0
+ok ambiguous YAML merge expected UNSUPPORTED exit 0
+ok changed globs expected FAIL exit 1
+ok CG double star dot expected PASS exit 0
+ok CG question mark expected FAIL exit 1
+ok CG leading dot expected FAIL exit 1
+ok mixed docs expected FAIL exit 1
+::error file=.chainguard/payments.yaml,line=8,title=CI Blind Spot::'payments': A PR changing 'src/refund.py' alone matches, but adding 'docs/help.md' skips it. Replace the negated changed() with when.changed listing the paths to protect.
+FAIL: 1 path filters compared, 1 lost coverage, 0 unsupported.
+ok mixed docs fixed expected PASS exit 0
+ok narrow fix loses tooling expected FAIL exit 1
+ok CG renamed check expected PASS exit 0
+ok renamed and narrowed check expected FAIL exit 1
+::error file=.chainguard/payments.yaml,line=8,title=CI Blind Spot::'renamed': An edit to 'src/refund.py' alone no longer matches. Add 'src/refund.py' to the end of changed. Lost paths: 1.
+FAIL: 1 path filters compared, 1 lost coverage, 0 unsupported.
+ok CG dropped presubmit expected FAIL exit 1
+ok CG complex CEL expected UNSUPPORTED exit 0
+ok broken config expected SETUP ERROR exit 2
+ok malformed when expected SETUP ERROR exit 2
+ok setup failure plus finding expected SETUP ERROR exit 2
+ok no base expected SETUP ERROR exit 2
+ok bad base expected SETUP ERROR exit 2
+ok nested checkout expected SETUP ERROR exit 2
+ok missing PyYAML expected SETUP ERROR exit 2
+ok missing git expected SETUP ERROR exit 2
+ok annotation cap expected FAIL exit 1
+ok quoted on expected FAIL exit 1
+ok event list removed expected FAIL exit 1
+ok CG rule deleted expected FAIL exit 1
+ok workflow deleted without source expected SKIP exit 0
+ok malformed source expected SETUP ERROR exit 2
+ok no duplicate diagnostics expected FAIL exit 1
+ok moved and hidden source expected FAIL exit 1
+ok CG check only postsubmit expected SKIP exit 0
+ok GitHub-only no trigger expected SKIP exit 0
+
+Nine suffix cases, including the isolated .chainguard/ci.yaml case
+ok GitHub optional includes Check itself expected FAIL exit 1
+ok GitHub optional l expected FAIL exit 1
+ok GitHub optional absent expected FAIL exit 1
+ok GitHub optional present expected FAIL exit 1
+ok GitHub combined suffix expected PASS exit 0
+ok GitHub reversed rule expected FAIL exit 1
+ok GitHub root JS expected FAIL exit 1
+ok GitHub unsupported repetition expected UNSUPPORTED exit 0
+ok Chainguard question is a wildcard expected FAIL exit 1
+9/9 cases matched in 20.7s

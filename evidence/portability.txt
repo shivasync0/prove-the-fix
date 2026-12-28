@@ -1,0 +1,47 @@
+ci.yaml SHA256 078fb1c970338ad5e4ee76e046e73c3152732e48d59044ebdc1196e7e39e1688
+
+actions/github-script @ 3a2844b7e9c422d3c10d287c895573f7108da1b3
+chainctl checks validate . | exit 0
+workflow ci (.chainguard/ci.yaml)
+ok: the document lowers
+
+Copy only | expected SKIP | exit 0
+SKIP: 0 path filters compared, 0 lost coverage, 0 unsupported.
+
+Exclude an existing TS source | expected FAIL | exit 1
+::error file=.github/workflows/ci.yml,line=7,title=CI Blind Spot::'pull_request': An edit to 'src/retry-options.ts' alone no longer matches. Narrow paths-ignore so it no longer excludes 'src/retry-options.ts'. Lost paths: 1.
+FAIL: 1 path filters compared, 1 lost coverage, 0 unsupported.
+
+Restore TS coverage | expected PASS | exit 0
+PASS: 1 path filters compared, 0 lost coverage, 0 unsupported.
+
+Lose the entire PR trigger | expected FAIL | exit 1
+::error file=.github/workflows/ci.yml,line=3,title=CI Blind Spot::'pull_request': edits to '.eslintrc.yml' lost their PR trigger. Restore pull_request under on.
+FAIL: 1 path filters compared, 1 lost coverage, 0 unsupported.
+
+Missing base object | expected SETUP ERROR | exit 2
+SETUP ERROR: Command '['git', 'ls-tree', '-rz', '--name-only', '9999999999999999999999999999999999999999']' returned non-zero exit status 128.. Check Git history, YAML and dependencies.
+
+pallets/flask @ 49943b5a94413a530761350f04e896f76e8d620e
+chainctl checks validate . | exit 0
+workflow ci (.chainguard/ci.yaml)
+ok: the document lowers
+
+Copy only | expected PASS | exit 0
+PASS: 2 path filters compared, 0 lost coverage, 0 unsupported.
+
+Reproduce the missed YAML narrowing | expected FAIL | exit 1
+::error file=.github/workflows/zizmor.yaml,line=4,title=CI Blind Spot::'pull_request': An edit to '.pre-commit-config.yaml' alone no longer matches. Add '.pre-commit-config.yaml' to the end of paths. Lost paths: 3.
+FAIL: 2 path filters compared, 1 lost coverage, 0 unsupported.
+
+Restore the optional suffix | expected PASS | exit 0
+PASS: 2 path filters compared, 0 lost coverage, 0 unsupported.
+
+Move into an ignored directory while editing watched code | expected FAIL | exit 1
+::error file=.github/workflows/tests.yaml,line=4,title=CI Blind Spot::'pull_request': An edit to 'docs/config.py' (previously 'src/flask/config.py') alone no longer matches. Narrow paths-ignore so it no longer excludes 'docs/config.py'. Lost paths: 1.
+FAIL: 2 path filters compared, 1 lost coverage, 0 unsupported.
+
+Restore only the lost path | expected PASS | exit 0
+PASS: 2 path filters compared, 0 lost coverage, 0 unsupported.
+
+10/10 expected results confirmed.

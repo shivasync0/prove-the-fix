@@ -1,0 +1,147 @@
+CI Blind Spot | Step 3 | Chainguard hosted runs | chainctl 0.2.434
+Repository https://github.com/shivasync0/prove-the-fix
+Branch checkmate/ci-blind-spot-step3-628cc9
+Base 6467d0791252542798001e9f505b66909b2cfa5a
+Broken 46c862f8876f83fa66340f5d1f0322c757a5e42a
+Fixed d0d0443ca7e3564e0e5e4d39e919abbac08abdcf
+All runs were on demand. No pull request was opened. Organization identifiers omitted.
+Both full runs include the payments check. The focused runs requested only CI Blind Spot.
+
+----- Both workflows | Broken -----
+$ chainctl checks validate .
+workflow ci (.chainguard/ci.yaml)
+ok: the document lowers
+
+workflow demo (.chainguard/demo.yaml)
+ok: the document lowers
+$ chainctl checks run . --base 6467d0791252542798001e9f505b66909b2cfa5a --follow
+
+Planned github.com/shivasync0/prove-the-fix@46c862f8876f as runs/76ffbda7-d88f-49ac-8b3f-23d1c2392f05. It is advisory: it carries no event, so it is never the commit's verdict.
+=== check "ci-blind-spot" in workflow "ci" ===
+[2026-12-28T19:20:11Z] # setup: starting virtual machine
+[2026-12-28T19:20:13Z] # setup: configured container trust
+[2026-12-28T19:20:13Z] # setup: provisioning workspace and inputs
+[2026-12-28T19:20:13Z] # setup: ready
+::error file=.chainguard/demo.yaml,line=9,title=CI Blind Spot::'payments': An edit to 'demo/modules/payments/refund.py' (previously 'demo/services/payments/refund.py') alone no longer matches. Add 'demo/modules/payments/refund.py' to the end of changed. Lost paths: 1.
+FAIL: 1 path filters compared, 1 lost coverage, 0 unsupported.
+--- annotations ---
+error: file=.chainguard/demo.yaml,line=9,title=CI Blind Spot: 'payments': An edit to 'demo/modules/payments/refund.py' (previously 'demo/services/payments/refund.py') alone no longer matches. Add 'demo/modules/payments/refund.py' to the end of changed. Lost paths: 1.
+=== check "payments" in workflow "demo" ===
+[2026-12-28T19:20:11Z] # setup: starting virtual machine
+[2026-12-28T19:20:13Z] # setup: configured container trust
+[2026-12-28T19:20:13Z] # setup: provisioning workspace and inputs
+[2026-12-28T19:20:13Z] # setup: ready
+Run failed
+
+Run exit 1
+$ chainctl checks failures .
+
+Run: runs/76ffbda7-d88f-49ac-8b3f-23d1c2392f05
+Status: failed; 1 failed, 1 passed, 0 did not run
+
+=== check "ci-blind-spot" in workflow "ci": failed (exit 1), attempt 1 ===
+step 0 "step 0": failed (exit 1)
+  command: python3.14 -I -B -c "import glob\nimport json\nimport os\nimport re\nimport subprocess\nimport sys\nfrom dataclasses import dataclass\n\ntry:\n    import yaml\nexcept ImportError:\n    print(\"SETUP E… (12,560 B, clipped)
+  working directory: /work
+  process python3.14: exit 1 (guest-attested; the last 332 B of its output, log bytes 220-552)
+  > ::error file=.chainguard/demo.yaml,line=9,title=CI Blind Spot::'payments': An edit to 'demo/modules/payments/refund.py' (previously 'demo/services/payments/refund.py') alone no longer matches. Add 'demo/modules/payments/refund.py' to the end of changed. Lost paths: 1.
+  > FAIL: 1 path filters compared, 1 lost coverage, 0 unsupported.
+
+Identical output confirmed with chainctl checks failures 76ffbda7-d88f-49ac-8b3f-23d1c2392f05
+
+----- Both workflows | Fixed -----
+$ chainctl checks validate .
+workflow ci (.chainguard/ci.yaml)
+ok: the document lowers
+
+workflow demo (.chainguard/demo.yaml)
+ok: the document lowers
+$ chainctl checks run . --base 6467d0791252542798001e9f505b66909b2cfa5a --follow
+
+Planned github.com/shivasync0/prove-the-fix@d0d0443ca7e3 as runs/35c7694c-2463-4d22-afce-0e96a0052c77. It is advisory: it carries no event, so it is never the commit's verdict.
+=== check "ci-blind-spot" in workflow "ci" ===
+[2026-12-28T19:20:49Z] # setup: starting virtual machine
+[2026-12-28T19:20:51Z] # setup: configured container trust
+[2026-12-28T19:20:51Z] # setup: provisioning workspace and inputs
+[2026-12-28T19:20:51Z] # setup: ready
+PASS: 1 path filters compared, 0 lost coverage, 0 unsupported.
+=== check "payments" in workflow "demo" ===
+[2026-12-28T19:20:49Z] # setup: starting virtual machine
+[2026-12-28T19:20:51Z] # setup: configured container trust
+[2026-12-28T19:20:51Z] # setup: provisioning workspace and inputs
+[2026-12-28T19:20:51Z] # setup: ready
+Run passed
+
+Run exit 0
+$ chainctl checks failures .
+
+Run: runs/35c7694c-2463-4d22-afce-0e96a0052c77
+Status: passed; 0 failed, 2 passed, 0 did not run
+
+No check failed.
+
+Identical output confirmed with chainctl checks failures 35c7694c-2463-4d22-afce-0e96a0052c77
+
+----- Focused run | Broken -----
+$ chainctl checks validate .
+workflow ci (.chainguard/ci.yaml)
+ok: the document lowers
+
+workflow demo (.chainguard/demo.yaml)
+ok: the document lowers
+$ chainctl checks run . --check ci-blind-spot --base 6467d0791252542798001e9f505b66909b2cfa5a --follow
+
+Planned github.com/shivasync0/prove-the-fix@46c862f8876f as runs/a20e792b-aed5-4606-8dd8-73b74bbc9e8e. It is advisory: it carries no event, so it is never the commit's verdict.
+[2026-12-28T19:18:59Z] # setup: starting virtual machine
+[2026-12-28T19:19:02Z] # setup: configured container trust
+[2026-12-28T19:19:02Z] # setup: provisioning workspace and inputs
+[2026-12-28T19:19:03Z] # setup: ready
+::error file=.chainguard/demo.yaml,line=9,title=CI Blind Spot::'payments': An edit to 'demo/modules/payments/refund.py' (previously 'demo/services/payments/refund.py') alone no longer matches. Add 'demo/modules/payments/refund.py' to the end of changed. Lost paths: 1.
+FAIL: 1 path filters compared, 1 lost coverage, 0 unsupported.
+--- annotations ---
+error: file=.chainguard/demo.yaml,line=9,title=CI Blind Spot: 'payments': An edit to 'demo/modules/payments/refund.py' (previously 'demo/services/payments/refund.py') alone no longer matches. Add 'demo/modules/payments/refund.py' to the end of changed. Lost paths: 1.
+Run failed
+
+Run exit 1
+$ chainctl checks failures .
+
+Run: runs/a20e792b-aed5-4606-8dd8-73b74bbc9e8e
+Status: failed; 1 failed, 0 passed, 1 did not run (list them with --not-run)
+
+=== check "ci-blind-spot" in workflow "ci": failed (exit 1), attempt 1 ===
+step 0 "step 0": failed (exit 1)
+  command: python3.14 -I -B -c "import glob\nimport json\nimport os\nimport re\nimport subprocess\nimport sys\nfrom dataclasses import dataclass\n\ntry:\n    import yaml\nexcept ImportError:\n    print(\"SETUP E… (12,560 B, clipped)
+  working directory: /work
+  process python3.14: exit 1 (guest-attested; the last 332 B of its output, log bytes 220-552)
+  > ::error file=.chainguard/demo.yaml,line=9,title=CI Blind Spot::'payments': An edit to 'demo/modules/payments/refund.py' (previously 'demo/services/payments/refund.py') alone no longer matches. Add 'demo/modules/payments/refund.py' to the end of changed. Lost paths: 1.
+  > FAIL: 1 path filters compared, 1 lost coverage, 0 unsupported.
+
+Identical output confirmed with chainctl checks failures a20e792b-aed5-4606-8dd8-73b74bbc9e8e
+
+----- Focused run | Fixed -----
+$ chainctl checks validate .
+workflow ci (.chainguard/ci.yaml)
+ok: the document lowers
+
+workflow demo (.chainguard/demo.yaml)
+ok: the document lowers
+$ chainctl checks run . --check ci-blind-spot --base 6467d0791252542798001e9f505b66909b2cfa5a --follow
+
+Planned github.com/shivasync0/prove-the-fix@d0d0443ca7e3 as runs/de8cdb2d-74f0-4286-81d2-2d29c35036c3. It is advisory: it carries no event, so it is never the commit's verdict.
+[2026-12-28T19:19:33Z] # setup: starting virtual machine
+[2026-12-28T19:19:36Z] # setup: configured container trust
+[2026-12-28T19:19:36Z] # setup: provisioning workspace and inputs
+[2026-12-28T19:19:36Z] # setup: ready
+PASS: 1 path filters compared, 0 lost coverage, 0 unsupported.
+Run passed
+
+Run exit 0
+$ chainctl checks failures .
+
+Run: runs/de8cdb2d-74f0-4286-81d2-2d29c35036c3
+Status: passed; 0 failed, 1 passed, 1 did not run (list them with --not-run)
+
+No check failed.
+
+Identical output confirmed with chainctl checks failures de8cdb2d-74f0-4286-81d2-2d29c35036c3
+
