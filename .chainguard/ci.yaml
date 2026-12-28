@@ -1,0 +1,286 @@
+# CI Blind Spot compares path filters, without executing any workflow or project code.
+version: 1
+environment:
+  packages: [git, python-3.14, py3.14-pyyaml]
+checks:
+  ci-blind-spot:
+    description: Show paths that used to trigger PR checks and no longer do.
+    trigger: [presubmit]
+    timeout: 2m
+    # No network or shell. -I ignores project imports and -B avoids bytecode files.
+    cmd:
+      - python3.14
+      - -I
+      - -B
+      - -c
+      - |
+        import glob
+        import json
+        import os
+        import re
+        import subprocess
+        import sys
+        from dataclasses import dataclass
+
+        try:
+            import yaml
+        except ImportError:
+            print("SETUP ERROR: PyYAML unavailable. Install py3.14-pyyaml.", file=sys.stderr)
+            sys.exit(2)
+
+        def git(*args):
+            result = subprocess.run(["git", *args], capture_output=True, check=True)
+            return result.stdout.decode("utf-8")
+
+        def paths(rev):
+            return set(git("ls-tree", "-rz", "--name-only", rev).split("\0")[:-1])
+
+        def renames(base):
+            # -z keeps spaces, tabs and quoted names intact. Each R record has three fields.
+            fields = git("diff", "--no-ext-diff", "--name-status", "-z", "-M",
+                         "--diff-filter=R", base, "HEAD", "--").split("\0")[:-1]
+            return dict(zip(fields[1::3], fields[2::3], strict=True))
+
+        class Mapping(dict):
+            """Keep key locations for the PR annotation."""
+            def __init__(self, loader, node):
+                super().__init__()
+                self.lines = {}
+                for key, value in node.value:
+                    if not isinstance(key, yaml.ScalarNode) or key.value in self:
+                        raise ValueError(f"Ambiguous YAML key on line {key.start_mark.line + 1}")
+                    if key.value == "<<":
+                        raise Unsupported(f"YAML merge on line {key.start_mark.line + 1}")
+                    self.lines[key.value] = key.start_mark.line + 1
+                    self[key.value] = loader.construct_object(value, deep=True)
+
+        # Leave scalars as text so the GitHub key 'on' never becomes boolean True.
+        class Loader(yaml.BaseLoader):
+            pass
+
+        Loader.add_constructor("tag:yaml.org,2002:map", lambda loader, node: Mapping(loader, node))
+
+        class Unsupported(Exception):
+            pass
+
+        @dataclass
+        class Filter:
+            key: str
+            line: int
+            patterns: list
+
+            def accepts(self, path):
+                # GitHub paths are ordered. A later inclusion can undo an exclusion.
+                result = self.key in ("all", "paths-ignore", "veto")
+                for regex, include in self.patterns:
+                    if regex.fullmatch(path):
+                        result = include
+                return result
+
+        def path_filter(config, key, patterns, github=False):
+            if not isinstance(patterns, list) or not patterns:
+                raise ValueError(f"Expected a nonempty list for {key}")
+            rules = []
+            for pattern in patterns:
+                if not isinstance(pattern, str) or not pattern:
+                    raise ValueError(f"Invalid pattern in {key}")
+                include = key in ("paths", "changed")
+                if key == "paths" and pattern.startswith("!"):
+                    include, pattern = False, pattern[1:]
+                # Only translate syntax whose meaning we know for this provider.
+                if any(c in pattern for c in "[]\\") or (github and any(c in pattern for c in "?+{}()")):
+                    raise Unsupported(f"complex pattern {pattern!r}")
+                if github:
+                    # GitHub **.js matches nested files too. Chainguard **.js does not.
+                    pattern = re.sub(r"(^|/)\*\*(?=\.)", r"\1**/*", pattern)
+                    if any("**" in part and part != "**" for part in pattern.split("/")):
+                        raise Unsupported(f"embedded globstar {pattern!r}")
+                regex = glob.translate(pattern, recursive=True, include_hidden=True, seps="/")
+                rules.append((re.compile(regex), include))
+            location = "expr" if key == "veto" else key
+            return Filter(key, config.lines[location], rules)
+
+        def github_rule(doc):
+            events = doc.get("on")
+            if isinstance(events, str):
+                events = [events]
+            if not isinstance(events, (dict, list)):
+                raise ValueError("Expected a GitHub 'on' event or mapping")
+            if "pull_request" not in events:
+                return None
+            pr = events["pull_request"] if isinstance(events, dict) else None
+            if pr in (None, "", "null", "~"):
+                return Filter("all", doc.lines["on"], [])
+            if not isinstance(pr, Mapping):
+                raise ValueError("Expected a mapping under pull_request")
+            if "paths" in pr and "paths-ignore" in pr:
+                raise ValueError("A pull_request event cannot have both paths and paths-ignore")
+            for key in ("paths", "paths-ignore"):
+                if key in pr:
+                    return path_filter(pr, key, pr[key], github=True)
+            return Filter("all", doc.lines["on"], [])
+
+        def chainguard_rule(check):
+            if not isinstance(check, Mapping):
+                raise ValueError("Expected a check mapping")
+            triggers = check.get("trigger", ["presubmit"])
+            if isinstance(triggers, str):
+                triggers = [triggers]
+            if not isinstance(triggers, list) or not triggers:
+                raise ValueError("Expected a trigger name or list")
+            if "presubmit" not in triggers:
+                return None
+            when = check.get("when", {})
+            if not isinstance(when, dict) or ("when" in check and not when):
+                raise ValueError("Expected a nonempty mapping under when")
+            if "expr" in when:
+                # Interpret only a single negated changed() with a JSON string array.
+                match = re.fullmatch(r"\s*!\s*changed\s*\(\s*(\[.*\])\s*\)\s*",
+                                     when["expr"], re.DOTALL)
+                if not match or "changed" in when:
+                    raise Unsupported("compound or dynamic when.expr")
+                try:
+                    patterns = json.loads(match[1])
+                except json.JSONDecodeError:
+                    raise Unsupported("non-JSON pattern list in when.expr")
+                return path_filter(when, "veto", patterns)
+            if "changed" in when:
+                return path_filter(when, "changed", when["changed"])
+            return Filter("all", 1, [])
+
+        def read_rules(rev, file):
+            doc = yaml.load(git("cat-file", "blob", f"{rev}:{file}"), Loader=Loader)
+            if not isinstance(doc, Mapping):
+                raise ValueError("Expected a YAML mapping")
+            if file.startswith(".github/"):
+                return {"pull_request": doc}, github_rule
+            checks = doc.get("checks", {})
+            if not isinstance(checks, dict):
+                raise ValueError("Expected a checks mapping")
+            return checks, chainguard_rule
+
+        def same_job(left, right):
+            # A rename can coincide with a trigger edit. Compare the rest of the job.
+            def body(job):
+                return {k:v for k,v in job.items() if k not in ("when", "trigger")}
+            return isinstance(left, dict) and isinstance(right, dict) and body(left) == body(right)
+
+        def match_jobs(previous, current):
+            removed = previous.keys() - current.keys()
+            added = current.keys() - previous.keys()
+            for name in sorted(previous):
+                if name in current:
+                    yield name, name
+                    continue
+                matches = [n for n in added if same_job(previous[name], current[n])]
+                # Only infer a rename when the pairing is unambiguous in both directions.
+                if len(matches) == 1 and sum(same_job(previous[n], current[matches[0]]) for n in removed) == 1:
+                    yield name, matches[0]
+                else:
+                    yield name, None
+
+        def dropped(name, target, job, parser, example):
+            old, new = example
+            if job is None:
+                # A deleted YAML file has no line on the PR side. Point at the affected file.
+                location = (new, 1)
+                fix = f"Restore {name!r} in {target!r} or supply equivalent PR coverage."
+            elif parser == github_rule:
+                location = (target, job.lines["on"])
+                fix = "Restore pull_request under on."
+            else:
+                location = (target, job.lines["trigger"])
+                fix = "Restore presubmit in trigger."
+            return (*location, f"{name!r}: edits to {new!r} lost their PR trigger. {fix}")
+
+        def describe(before, after, pairs):
+            # A new !changed() veto can break a two-file PR while losing no
+            # single-file matches. Find one surviving trigger and one veto.
+            if after.key == "veto" and before.key != "veto":
+                trigger = next((b for a, b in pairs if before.accepts(a) and after.accepts(b)), None)
+                veto = next((b for _, b in pairs if not after.accepts(b)), None)
+                if trigger and veto:
+                    return (f"A PR changing {trigger!r} alone matches, but adding {veto!r} skips it. "
+                            "Replace the negated changed() with when.changed listing the paths to protect.")
+            # A single-file PR is a reproducible witness, even if this PR also touches
+            # other files that kept the workflow green.
+            lost = [(a, b) for a, b in pairs if before.accepts(a) and not after.accepts(b)]
+            if not lost:
+                return None
+            old, new = lost[0]
+            origin = f" (previously {old!r})" if new != old else ""
+            if after.key == "paths-ignore":
+                fix = f"Narrow paths-ignore so it no longer excludes {new!r}."
+            elif after.key == "veto":
+                fix = f"Narrow the changed() exclusion that matches {new!r}."
+            else:
+                fix = f"Add {new!r} to the end of {after.key}."
+            return f"An edit to {new!r}{origin} alone no longer matches. {fix} Lost paths: {len(lost)}."
+
+        def run():
+            if git("rev-parse", "--show-prefix").strip():
+                raise ValueError("Run from the repository root, not a subdirectory")
+            base = os.environ.get("CHAINGUARD_BASE_REVISION", "")
+            if not re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", base):
+                raise ValueError("Supply CHAINGUARD_BASE_REVISION as a full Git commit SHA")
+            old, new = paths(base), paths("HEAD")
+            moved = renames(base)
+            files = re.compile(r"\.github/workflows/[^/]+\.ya?ml|\.chainguard/(?:ci/)?[^/]+\.yaml")
+            # Prefer a source file in the example, but still count CI files in coverage.
+            same = sorted(old & new, key=lambda p: (p.startswith((".chainguard/", ".github/")), p))
+            pairs = sorted(moved.items()) + [(p, p) for p in same]
+            findings, compared, skipped = [], 0, 0
+            for source in sorted(filter(files.fullmatch, old)):
+                target = moved.get(source, source)
+                try:
+                    previous, parser = read_rules(base, source)
+                    current = {}
+                    if target in new and files.fullmatch(target):
+                        candidate, current_parser = read_rules("HEAD", target)
+                        if parser == current_parser:
+                            current = candidate
+                    for original, replacement in match_jobs(previous, current):
+                        name = replacement or original
+                        job = current.get(replacement)
+                        try:
+                            before = parser(previous[original])
+                            after = parser(job) if job is not None else None
+                        except Unsupported as error:
+                            print(f"UNSUPPORTED {target!r} {name!r}: {error}")
+                            skipped += 1
+                            continue
+                        if not before:
+                            continue
+                        if not after:
+                            example = next((pair for pair in pairs if before.accepts(pair[0])), None)
+                            if example:
+                                compared += 1
+                                findings.append(dropped(name, target, job, parser, example))
+                            continue
+                        if before.key == after.key == "all":
+                            continue
+                        compared += 1
+                        message = describe(before, after, pairs)
+                        if message:
+                            findings.append((target, after.line, f"{name!r}: {message}"))
+                except Unsupported as error:
+                    print(f"UNSUPPORTED {target!r}: {error}")
+                    skipped += 1
+                except (yaml.YAMLError, ValueError, TypeError, AttributeError, KeyError) as error:
+                    raise ValueError(f"Cannot analyze {target!r}: {error}") from error
+
+            for index, (file, line, message) in enumerate(findings):
+                if index < 50 and not re.search(r"[\s,=%:]", file):
+                    print(f"::error file={file},line={line},title=CI Blind Spot::{message}")
+                else:
+                    print(f"FINDING {file!r}:{line} {message}")
+            result = "FAIL" if findings else "PASS" if compared else "SKIP"
+            print(f"{result}: {compared} path filters compared, {len(findings)} lost coverage, "
+                  f"{skipped} unsupported.")
+            return 1 if findings else 0
+
+        try:
+            sys.exit(run())
+        except (OSError, subprocess.CalledProcessError, ValueError, RecursionError, re.error) as error:
+            print(f"SETUP ERROR: {error}. Check Git history, YAML and dependencies.", file=sys.stderr)
+            sys.exit(2)
