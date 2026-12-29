@@ -8,3 +8,4 @@ checks:
     when:
       changed:
         - 'demo/services/payments/**'
+        - 'demo/modules/payments/**'
