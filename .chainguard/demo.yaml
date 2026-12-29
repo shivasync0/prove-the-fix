@@ -1,0 +1,10 @@
+# Synthetic example for CI Blind Spot. Changing only the trigger fixes the regression.
+version: 1
+environment:
+  packages: [python-3.14]
+checks:
+  payments:
+    cmd: [python3.14, -I, -B, -m, compileall, -q, demo]
+    when:
+      changed:
+        - 'demo/services/payments/**'
